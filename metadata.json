@@ -1,0 +1,5 @@
+{
+  "name": "WellIntel Dashboard",
+  "description": "A Well Completion Intelligence Dashboard transforming PDF reports into structured subsurface intelligence, drilling metrics, and AI-driven insights.",
+  "requestFramePermissions": []
+}
