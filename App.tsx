@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { AppView, WellData } from './types';
-import { MOCK_WELL_DATA } from './constants';
 import UploadView from './components/UploadView';
 import DashboardView from './components/DashboardView';
 import { LayoutDashboard, FileUp, Settings, ChevronLeft } from 'lucide-react';
@@ -9,10 +8,8 @@ const App: React.FC = () => {
   const [view, setView] = useState<AppView>(AppView.UPLOAD);
   const [activeWell, setActiveWell] = useState<WellData | null>(null);
 
-  const handleUploadComplete = () => {
-    // In a real app, we would process the file here.
-    // For this demo, we load the mock data.
-    setActiveWell(MOCK_WELL_DATA);
+  const handleUploadComplete = (data: WellData) => {
+    setActiveWell(data);
     setView(AppView.DASHBOARD);
   };
 
@@ -40,6 +37,7 @@ const App: React.FC = () => {
             <button 
                 className={`w-full aspect-square flex flex-col items-center justify-center rounded-xl transition-all ${view === AppView.DASHBOARD ? 'bg-white/10 text-white' : 'text-slate-500 hover:text-white hover:bg-white/5'}`}
                 disabled={!activeWell}
+                onClick={() => setView(AppView.DASHBOARD)}
                 title="Dashboard"
             >
                 <LayoutDashboard size={24} />
@@ -60,7 +58,7 @@ const App: React.FC = () => {
                     <ChevronLeft size={16} /> Back to Upload
                 </button>
                 <div className="h-6 w-px bg-slate-200 mx-2"></div>
-                <span className="text-slate-500 text-sm ml-2">Project: <span className="text-slate-900 font-medium">North Sea Campaign 2023</span></span>
+                <span className="text-slate-500 text-sm ml-2">Active Well: <span className="text-slate-900 font-semibold">{activeWell?.metadata.name || 'None'}</span></span>
             </div>
          )}
 

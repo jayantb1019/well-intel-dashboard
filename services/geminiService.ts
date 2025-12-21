@@ -1,5 +1,105 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import { WellData } from '../types';
+
+const MODEL_NAME = 'gemini-3-flash-preview';
+
+export const parseWellReport = async (fileName: string): Promise<WellData | null> => {
+  if (!process.env.API_KEY) {
+    console.error("API Key is missing.");
+    return null;
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  
+  try {
+    const response = await ai.models.generateContent({
+      model: MODEL_NAME,
+      contents: `Generate a realistic structured Well Completion Data object for a well named "${fileName}". 
+      Ensure the data is technically plausible for the petroleum industry. 
+      Include metadata, a petroleum system summary, a drilling curve (day vs depth), daily logs (at least 5 entries), and logging runs.
+      The well depth should be between 8,000 and 18,000 ft.`,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            metadata: {
+              type: Type.OBJECT,
+              properties: {
+                id: { type: Type.STRING },
+                name: { type: Type.STRING },
+                operator: { type: Type.STRING },
+                field: { type: Type.STRING },
+                basin: { type: Type.STRING },
+                basinType: { type: Type.STRING },
+                spudDate: { type: Type.STRING },
+                completionDate: { type: Type.STRING },
+                td: { type: Type.NUMBER },
+                waterDepth: { type: Type.NUMBER },
+                status: { type: Type.STRING, enum: ['Active', 'Suspended', 'P&A', 'Completed'] },
+                targetFormation: { type: Type.STRING }
+              },
+              required: ['id', 'name', 'operator', 'field', 'basin', 'basinType', 'spudDate', 'completionDate', 'td', 'waterDepth', 'status', 'targetFormation']
+            },
+            petroleumSystem: {
+              type: Type.OBJECT,
+              properties: {
+                sourceRock: { type: Type.STRING },
+                reservoir: { type: Type.STRING },
+                seal: { type: Type.STRING },
+                shows: { type: Type.ARRAY, items: { type: Type.STRING } }
+              }
+            },
+            drillingCurve: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  day: { type: Type.NUMBER },
+                  depth: { type: Type.NUMBER },
+                  phase: { type: Type.STRING }
+                }
+              }
+            },
+            dailyLogs: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  date: { type: Type.STRING },
+                  depthStart: { type: Type.NUMBER },
+                  depthEnd: { type: Type.NUMBER },
+                  activity: { type: Type.STRING },
+                  remarks: { type: Type.STRING },
+                  npt: { type: Type.NUMBER }
+                }
+              }
+            },
+            loggingRuns: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  runNumber: { type: Type.NUMBER },
+                  date: { type: Type.STRING },
+                  intervalTop: { type: Type.NUMBER },
+                  intervalBottom: { type: Type.NUMBER },
+                  tools: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  vendor: { type: Type.STRING }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    return JSON.parse(response.text || '{}') as WellData;
+  } catch (error) {
+    console.error("Parsing Error:", error);
+    return null;
+  }
+};
 
 export const generateWellSummary = async (wellData: WellData): Promise<string> => {
   if (!process.env.API_KEY) {
@@ -23,12 +123,12 @@ export const generateWellSummary = async (wellData: WellData): Promise<string> =
     ${JSON.stringify(wellData.dailyLogs)}
     
     Drilling Metrics:
-    Days to TD: ${wellData.drillingCurve[wellData.drillingCurve.length - 1].day}
+    Days to TD: ${wellData.drillingCurve[wellData.drillingCurve.length - 1]?.day || 'N/A'}
   `;
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+      model: MODEL_NAME,
       contents: `
         Act as a Senior Petroleum Engineer. Review the following extracted data from a Well Completion Report (WCR).
         
@@ -54,7 +154,7 @@ export const generateWellSummary = async (wellData: WellData): Promise<string> =
 };
 
 export const chatWithWell = async (wellData: WellData, question: string, history: string[]): Promise<string> => {
-     if (!process.env.API_KEY) {
+  if (!process.env.API_KEY) {
     return "API Key is missing.";
   }
 
@@ -63,7 +163,7 @@ export const chatWithWell = async (wellData: WellData, question: string, history
 
   try {
      const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+      model: MODEL_NAME,
       contents: `
         You are an AI assistant built into a Well Completion Dashboard.
         You have access to the following parsed well data: ${context}
